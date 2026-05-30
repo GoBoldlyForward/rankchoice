@@ -1,0 +1,168 @@
+/* rankchoice.js widget styles. Theme via --rcf-* on .rcf-root. */
+
+.rcf-root {
+    --rcf-accent:        var(--gbf-accent, #6366f1);
+    --rcf-accent-soft:   var(--gbf-accent-soft, rgba(99, 102, 241, 0.10));
+    --rcf-accent-ring:   rgba(99, 102, 241, 0.20);
+    --rcf-row-bg:        var(--gbf-bg-elevated, #ffffff);
+    --rcf-row-bg-hover:  var(--gbf-bg-code, #f6f6f9);
+    --rcf-border:        var(--gbf-border, #e5e7eb);
+    --rcf-border-strong: var(--gbf-border-strong, #cbd0da);
+    --rcf-text:          var(--gbf-fg, #1f2430);
+    --rcf-text-soft:     var(--gbf-fg-muted, #6b7280);
+}
+
+.rcf-root > select[data-rankchoice] { display: none !important; }
+
+.rcf-list {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.rcf-section {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--rcf-text-soft);
+    padding: 6px 2px 0;
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+}
+
+.rcf-hint {
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    font-size: 11.5px;
+    opacity: .85;
+}
+
+.rcf-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    background: var(--rcf-row-bg);
+    color: var(--rcf-text);
+    border: 1px solid var(--rcf-border);
+    border-radius: 12px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+    transition: background-color .18s ease, border-color .18s ease, box-shadow .2s ease;
+    will-change: translate;
+}
+
+.rcf-row:hover { background: var(--rcf-row-bg-hover); }
+
+.rcf-row:focus-visible {
+    outline: none;
+    border-color: var(--rcf-accent);
+    box-shadow: 0 0 0 3px var(--rcf-accent-ring);
+}
+
+.rcf-row.selected {
+    background: var(--rcf-accent-soft);
+    border-color: transparent;
+}
+
+/* FLIP/settle — transitions individual transform props so a grabbed row eases
+   translate, scale, and tilt back together on drop. */
+.rcf-row.flip {
+    transition: translate .34s cubic-bezier(.2, .85, .25, 1),
+                scale .26s cubic-bezier(.2, .85, .25, 1),
+                rotate .26s cubic-bezier(.2, .85, .25, 1),
+                box-shadow .3s ease, background-color .18s ease, border-color .18s ease;
+}
+
+/* translate stays out of the transition so the row tracks the pointer 1:1;
+   scale/rotate/shadow ease in for the "pick up" feel. */
+.rcf-row.dragging {
+    cursor: grabbing;
+    background: var(--rcf-row-bg);
+    scale: 1.05;
+    rotate: 2.5deg;
+    box-shadow: 0 10px 20px rgba(20, 20, 40, .14), 0 22px 44px rgba(20, 20, 40, .22);
+    transition: scale .16s ease, rotate .16s ease,
+                background-color .16s ease, box-shadow .18s ease;
+}
+
+.rcf-marker {
+    flex: none;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid var(--rcf-border-strong);
+    display: grid;
+    place-items: center;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #fff;
+    background: transparent;
+    transition: background-color .2s ease, border-color .2s ease;
+}
+
+.rcf-row.selected .rcf-marker {
+    background: var(--rcf-accent);
+    border-color: var(--rcf-accent);
+}
+
+.rcf-row:not(.selected):hover .rcf-marker { border-color: var(--rcf-accent); }
+
+.rcf-row.just-ranked .rcf-marker { animation: rcfMarkerPop .36s ease; }
+
+@keyframes rcfMarkerPop {
+    0%   { transform: scale(.35); }
+    55%  { transform: scale(1.2); }
+    100% { transform: scale(1); }
+}
+
+.rcf-emoji { flex: none; font-size: 20px; line-height: 1; }
+
+.rcf-label {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.rcf-handle {
+    flex: none;
+    display: flex;
+    align-items: center;
+    color: var(--rcf-border-strong);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .18s ease, color .18s ease;
+}
+
+.rcf-row.selected .rcf-handle { opacity: 1; cursor: grab; }
+.rcf-row.selected:hover .rcf-handle { color: var(--rcf-text-soft); }
+
+/* Entrance runs once on mount; JS strips .is-entering after. */
+.rcf-list.is-entering .rcf-row {
+    animation: rcfRowEnter .42s both cubic-bezier(.2, .8, .2, 1);
+}
+
+@keyframes rcfRowEnter {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: none; }
+}
+
+.rcf-section-enter { animation: rcfSectionEnter .3s ease both; }
+
+@keyframes rcfSectionEnter {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .rcf-row, .rcf-row.flip, .rcf-row.dragging, .rcf-marker, .rcf-section-enter {
+        animation: none !important;
+        transition: background-color .15s ease, border-color .15s ease !important;
+    }
+}

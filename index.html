@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self';">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <title>rankchoice.js — drag-to-rank ranked-choice form field</title>
+  <meta name="description" content="Replaces select multiple with a tap-to-rank, drag-to-reorder UI. Captures both values and the order. Form posts an ordered array — no submit handler needed.">
+  <meta name="keywords" content="ranked choice voting widget, drag to rank form field, ordered select javascript, preference ranking form, select multiple with ranking, ranked voting plugin, drag-to-reorder list, html form field ranking, ranked choice javascript, preference voting form">
+  <meta name="author" content="Go Boldly Forward">
+
+  <link rel="canonical" href="https://goboldlyforward.github.io/rankchoice/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="rankchoice.js — drag-to-rank ranked-choice form field">
+  <meta property="og:description" content="Replaces select multiple with a tap-to-rank, drag-to-reorder UI. Captures both values and the order. Form posts an ordered array — no submit handler needed.">
+  <meta property="og:url" content="https://goboldlyforward.github.io/rankchoice/">
+  <meta property="og:site_name" content="Go Boldly Forward Plugins">
+
+  <meta name="twitter:card" content="summary">
+  <meta name="twitter:title" content="rankchoice.js — drag-to-rank ranked-choice form field">
+  <meta name="twitter:description" content="Replaces select multiple with a tap-to-rank, drag-to-reorder UI. Captures both values and the order. Form posts an ordered array — no submit handler needed.">
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "rankchoice.js",
+    "description": "Replaces select multiple with a tap-to-rank, drag-to-reorder UI. Captures both values and the order. Form posts an ordered array — no submit handler needed.",
+    "url": "https://goboldlyforward.github.io/rankchoice/",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Web Browser",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Organization",
+      "name": "Go Boldly Forward",
+      "url": "https://goboldlyforward.com"
+    },
+    "keywords": "ranked choice voting widget, drag to rank form field, ordered select javascript, preference ranking form, select multiple with ranking, ranked voting plugin, drag-to-reorder list, html form field ranking, ranked choice javascript, preference voting form"
+  }
+  </script>
+
+  <link rel="preconnect" href="https://rsms.me/">
+  <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+
+  <link rel="stylesheet" href="rankchoice.css">
+  <link rel="stylesheet" href="demo.css">
+
+  <style>
+    :root {
+      --gbf-accent:      #4f46e5;                    /* indigo-600 */
+      --gbf-accent-soft: rgba(79, 70, 229, 0.10);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme]) {
+        --gbf-accent:      #818cf8;                  /* indigo-400 */
+        --gbf-accent-soft: rgba(129, 140, 248, 0.16);
+      }
+    }
+    :root[data-theme="dark"] {
+      --gbf-accent:      #818cf8;
+      --gbf-accent-soft: rgba(129, 140, 248, 0.16);
+    }
+
+    /* Wire the demo's accent into the plugin so they read as one piece. */
+    .rcf-root {
+      --rcf-accent:      var(--gbf-accent);
+      --rcf-accent-soft: var(--gbf-accent-soft);
+    }
+
+    .gbf-section h3 {
+      font-family: var(--gbf-font-sans);
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      margin: 2.5rem 0 0.75rem;
+    }
+    .gbf-section :not(pre) > code {
+      background: var(--gbf-bg-code);
+      border: 1px solid var(--gbf-border);
+      padding: 0.05rem 0.4rem;
+      border-radius: 4px;
+      font: 0.875em var(--gbf-font-mono);
+    }
+
+    /* Demo form layout ---------------------------------------------------- */
+    .rcf-demo__form {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      max-width: 480px;
+    }
+    .rcf-demo__submit {
+      align-self: flex-end;
+      appearance: none;
+      border: 0;
+      background: var(--gbf-accent);
+      color: var(--gbf-accent-fg);
+      font: 600 0.9375rem var(--gbf-font-sans);
+      padding: 0.625rem 1.25rem;
+      border-radius: var(--gbf-radius);
+      cursor: pointer;
+    }
+    .rcf-demo__submit:hover { filter: brightness(0.95); }
+    .rcf-demo__log {
+      margin: 0;
+      background: var(--gbf-bg-code);
+      border: 1px solid var(--gbf-border);
+      border-radius: var(--gbf-radius);
+      padding: 1rem 1.125rem;
+      font: 0.8125rem var(--gbf-font-mono);
+      line-height: 1.7;
+      color: var(--gbf-fg);
+      max-height: 220px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .rcf-demo__log:empty::before {
+      content: "Pick a few favorites and submit — the form payload will appear here.";
+      color: var(--gbf-fg-faint);
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <button class="gbf-theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+    <span class="gbf-theme-toggle__icon" aria-hidden="true">☾</span>
+  </button>
+
+  <header class="gbf-header">
+    <div class="gbf-container">
+      <p class="gbf-eyebrow">Plugin</p>
+      <h1 class="gbf-title">rankchoice<span class="gbf-title__accent">.js</span></h1>
+      <p class="gbf-tagline">Drop-in replacement for <code>&lt;select multiple&gt;</code> that captures both the chosen values <em>and</em> the position the user puts them in. Tap to add, drag to reorder — the form posts an ordered array, no submit handler needed.</p>
+      <code class="gbf-install">npm install @goboldlyforward/rankchoice</code>
+      <nav class="gbf-nav">
+        <a href="#demo">Demo</a>
+        <a href="#install">Install</a>
+        <a href="#markup">Markup</a>
+        <a href="#api">API</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+  <section class="gbf-section" id="demo">
+    <div class="gbf-container">
+      <p class="gbf-eyebrow gbf-eyebrow--accent">Try it</p>
+      <h2 class="gbf-section__title">A real form, a real ranking</h2>
+      <p class="gbf-section__lede">Tap to add a food. Each pick rises to the top and is numbered in the order you choose it. Drag the ranked items to reorder. Submit to see exactly what the server would receive.</p>
+
+      <form id="rcf-form" class="rcf-demo__form">
+        <select multiple data-rankchoice name="favorites" data-label="Rank your favorite foods">
+          <option value="pizza"  data-emoji="🍕">Pizza</option>
+          <option value="tacos"  data-emoji="🌮">Tacos</option>
+          <option value="sushi"  data-emoji="🍣">Sushi</option>
+          <option value="ramen"  data-emoji="🍜">Ramen</option>
+          <option value="burger" data-emoji="🍔">Burger</option>
+          <option value="salad"  data-emoji="🥗">Salad</option>
+        </select>
+        <button type="submit" class="rcf-demo__submit">Submit</button>
+      </form>
+
+      <h3>Form payload</h3>
+      <pre id="rcf-log" class="rcf-demo__log"></pre>
+    </div>
+  </section>
+
+  <section class="gbf-section" id="install">
+    <div class="gbf-container">
+      <p class="gbf-eyebrow gbf-eyebrow--accent">Install &amp; usage</p>
+      <h2 class="gbf-section__title">Drop it in</h2>
+      <p class="gbf-section__lede">One stylesheet, one script, one attribute. No build step. Plugin auto-mounts on <code>DOMContentLoaded</code>.</p>
+      <pre class="gbf-code"><code>&lt;link rel="stylesheet" href="path/to/rankchoice.css"&gt;
+&lt;script src="path/to/rankchoice.js"&gt;&lt;/script&gt;
+
+&lt;form action="/preferences" method="post"&gt;
+  &lt;select multiple data-rankchoice name="favorites"&gt;
+    &lt;option value="pizza"&gt;Pizza&lt;/option&gt;
+    &lt;option value="tacos"&gt;Tacos&lt;/option&gt;
+    &lt;option value="sushi"&gt;Sushi&lt;/option&gt;
+  &lt;/select&gt;
+  &lt;button&gt;Save&lt;/button&gt;
+&lt;/form&gt;</code></pre>
+      <p>The plugin hides the original <code>&lt;select&gt;</code> and writes a set of ordered hidden <code>&lt;input name="favorites[]"&gt;</code> fields. Rails reads <code>params[:favorites]</code> as <code>["tacos", "pizza"]</code> — position is simply the array index. If JavaScript fails to load, the native multi-select still works as a fallback (just without ordering).</p>
+    </div>
+  </section>
+
+  <section class="gbf-section" id="markup">
+    <div class="gbf-container">
+      <p class="gbf-eyebrow gbf-eyebrow--accent">Markup</p>
+      <h2 class="gbf-section__title">Attributes</h2>
+      <p class="gbf-section__lede">All progressive enhancement — start from a working <code>&lt;select multiple&gt;</code>, then sprinkle data attributes for the extra features.</p>
+
+      <pre class="gbf-code"><code>&lt;!-- Required: a name and at least one option --&gt;
+&lt;select multiple data-rankchoice name="favorites"&gt;
+  &lt;option value="pizza"&gt;Pizza&lt;/option&gt;
+&lt;/select&gt;
+
+&lt;!-- Pre-select with order (overrides per-option `selected`) --&gt;
+&lt;select multiple data-rankchoice name="favorites"
+        data-value="tacos,pizza"&gt;
+  &lt;option value="pizza"&gt;Pizza&lt;/option&gt;
+  &lt;option value="tacos"&gt;Tacos&lt;/option&gt;
+&lt;/select&gt;
+
+&lt;!-- Per-option emoji and an accessible label --&gt;
+&lt;select multiple data-rankchoice name="favorites"
+        data-label="Rank your favorite foods"&gt;
+  &lt;option value="pizza" data-emoji="🍕"&gt;Pizza&lt;/option&gt;
+  &lt;option value="tacos" data-emoji="🌮"&gt;Tacos&lt;/option&gt;
+&lt;/select&gt;</code></pre>
+    </div>
+  </section>
+
+  <section class="gbf-section" id="api">
+    <div class="gbf-container">
+      <p class="gbf-eyebrow gbf-eyebrow--accent">JavaScript API</p>
+      <h2 class="gbf-section__title">For when auto-init isn't enough</h2>
+      <pre class="gbf-code"><code>// Manual init (after injecting new selects into the DOM)
+RankChoice.initAll(scope);          // scan a subtree for [data-rankchoice]
+RankChoice.init(selectElement);     // mount one
+
+// Get the live instance for a select
+const inst = RankChoice.instances.get(selectElement);
+inst.getValue();                    // ["tacos", "pizza"]
+inst.setValue(["sushi", "pizza"]);  // replace the selection (animated)
+inst.destroy();                     // restore the original &lt;select&gt;
+
+// Listen for changes — fired on the original &lt;select&gt; (both bubble)
+selectElement.addEventListener("change", (e) =&gt; {
+  // native-style; query the select or instance for the value
+});
+selectElement.addEventListener("rankchoice:change", (e) =&gt; {
+  console.log(e.detail.value);      // ["tacos", "pizza"]
+});</code></pre>
+      <p>On every change the original <code>&lt;option selected&gt;</code> attributes are kept in sync (in option order — native HTML has no concept of selection order) and the hidden submission inputs are rewritten in ranked order, so the form posts the right thing whether you submit normally or build your own <code>FormData</code>.</p>
+    </div>
+  </section>
+  </main>
+
+  <footer class="gbf-footer">
+    <div class="gbf-container gbf-footer__row">
+      <span>&copy; <span id="current-year"></span> by <a href="https://morganjlopes.com">Morgan Lopes</a>. <a href="https://www.goboldlyforward.com">Go Boldly Forward!</a></span>
+    </div>
+  </footer>
+
+  <script src="rankchoice.js"></script>
+  <script>
+    document.getElementById('current-year').textContent = new Date().getFullYear();
+
+    (() => {
+      const root = document.documentElement;
+      const toggle = document.querySelector('.gbf-theme-toggle');
+      const icon = toggle.querySelector('.gbf-theme-toggle__icon');
+      const apply = (theme) => {
+        root.setAttribute('data-theme', theme);
+        const isDark = theme === 'dark';
+        icon.textContent = isDark ? '☀' : '☾';
+        toggle.setAttribute('aria-pressed', String(isDark));
+        toggle.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+      };
+      const stored = localStorage.getItem('gbf-theme');
+      const initial = stored || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      apply(initial);
+      toggle.addEventListener('click', () => {
+        const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        apply(next);
+        localStorage.setItem('gbf-theme', next);
+      });
+    })();
+
+    // Intercept the demo form and show what would be posted. The hidden
+    // inputs the plugin writes are inside this form, so FormData picks them
+    // up automatically — no plugin-specific knowledge needed here.
+    const form = document.getElementById('rcf-form');
+    const log  = document.getElementById('rcf-log');
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const entries = Array.from(new FormData(form).entries());
+      if (entries.length === 0) {
+        log.textContent = 'No picks yet — tap a food to add it to your ranking.';
+        return;
+      }
+      log.textContent = entries.map(([k, v]) => `${k}=${v}`).join('\n');
+    });
+  </script>
+
+</body>
+</html>
